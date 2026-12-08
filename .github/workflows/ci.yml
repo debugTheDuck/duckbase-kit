@@ -1,0 +1,53 @@
+name: CI
+
+# Один запуск на каждый пуш (в том числе в ветку открытого PR) и запуск вручную; pull_request не нужен —
+# иначе каждый пуш в ветку PR проверялся бы дважды.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # PostgreSQL 17 из PGDG: тесты поднимают временный кластер (как на Mac),
+      # pg_dump берём той же версии.
+      - name: Установить PostgreSQL 17
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl ca-certificates
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-17
+          # age — для тестов совместимости шифрования с программой age (без неё они пропускаются)
+          sudo apt-get install -y age
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      # Node — для тестов интерфейса студии: запросы SQL строятся в браузере (src/duckbase/_studio/core.mjs)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Установить пакет
+        run: pip install -e ".[dev]"
+
+      - name: ruff check
+        run: ruff check .
+
+      - name: ruff format
+        run: ruff format --check .
+
+      - name: тесты интерфейса студии (node)
+        run: node --test tests/js/core.test.mjs
+
+      # на CI переменная CI задана: без node тесты запросов студии падают, а не пропускаются
+      - name: pytest
+        run: pytest -q -W error

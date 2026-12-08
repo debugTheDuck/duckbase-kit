@@ -1,0 +1,10 @@
+{
+  "name": "duckbase",
+  "version": "0.3.0",
+  "description": "Skill for duckbase, a self-hosted Supabase alternative: Postgres next to the app, supabase-py-style client, files, migrations, encrypted Telegram backups, studio, Supabase migration.",
+  "author": { "name": "debugTheDuck" },
+  "homepage": "https://github.com/debugTheDuck/duckbase-kit",
+  "repository": "https://github.com/debugTheDuck/duckbase-kit",
+  "license": "MIT",
+  "keywords": ["postgres", "supabase", "backup", "self-hosted", "python"]
+}

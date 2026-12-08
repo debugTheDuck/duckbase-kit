@@ -1,0 +1,35 @@
+# Три локации для server {} проекта. Подставить:
+#   {{STORAGE}} — папка файлов проекта (DUCKBASE_STORAGE_DIR), без слеша на конце;
+#   {{BACKEND}} — адрес приложения, например http://127.0.0.1:8000, без завершающей косой черты: с ней
+#                 proxy_pass отрезал бы префикс /storage/v1/object/sign/, и все подписанные ссылки сломались бы.
+# Нужен также duckbase-http.conf (map $duckbase_csp): без него `nginx -t` скажет «unknown variable».
+# Перед reload всегда: nginx -t.
+#
+# `^~` у каждой локации: обычная префиксная локация проигрывает regex-локации проекта (например,
+# `location ~* \.(png|jpg|svg|css|js)$`), и файлы получили бы 404 и остались бы без заголовков. С `^~` regex не проверяются.
+# add_header внутри location заменяет все унаследованные, поэтому заголовки повторены в каждой файловой локации;
+# то же у proxy_set_header.
+# Проверки наличия файла (директива из семейства try) не нужны: при alias нет файла — 404, а в сочетании с alias
+# такие проверки путают пути.
+
+location ^~ /storage/v1/object/public/ {
+    alias {{STORAGE}}/public/;
+    add_header Cache-Control "public, max-age=3600";
+    add_header X-Content-Type-Options "nosniff";
+    add_header Content-Security-Policy $duckbase_csp;
+}
+
+location ^~ /storage/v1/object/sign/ {
+    proxy_pass {{BACKEND}};
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+
+location ^~ /_duckbase_private/ {
+    internal;
+    alias {{STORAGE}}/private/;
+    add_header X-Content-Type-Options "nosniff";
+    add_header Content-Security-Policy $duckbase_csp;
+}

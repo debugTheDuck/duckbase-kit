@@ -1,0 +1,16 @@
+.superpowers/
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+dist/
+.DS_Store
+node_modules/
+# студия: пароль (на случай запуска с файлом настроек внутри репозитория), кэш сессии проверки дизайна, черновики прототипа
+studio.pass
+pgweb.pass
+.impeccable/hook.cache.json
+.impeccable/surfaces/
+studio/dev_server.py
+studio/fonts/

@@ -1,0 +1,14 @@
+[Unit]
+Description=duckbase: ежедневная проверка doctor с тревогой, проект %i
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+User=root
+Nice=10
+TimeoutStartSec=15min
+# проваленная проверка — код 3 и тревога в DUCKBASE_ALERT_CHATS: для systemd это не сбой юнита;
+# код 1 (сам doctor не смог работать) — сбой, его видно в systemctl --failed
+SuccessExitStatus=3
+ExecStart=/opt/duckbase/venv/bin/duckbase doctor %i --alert

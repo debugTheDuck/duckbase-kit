@@ -1,0 +1,45 @@
+# Postgres для проектов duckbase. Пароль администратора Postgres — в файле /etc/duckbase/postgres.pass
+# (создаётся до первого запуска). Студии (`duckbase studio`) свой контейнер не нужен: она ходит в эту базу сама.
+# Подстановок переменных в этом файле нет намеренно: compose подставляет их во весь файл, и любая
+# обязательная переменная сломала бы обычные `up`, `ps`, `logs`.
+name: duckbase
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: duckbase-postgres
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5433:5432"
+    mem_limit: 384m
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_admin
+    secrets:
+      - pg_admin
+    volumes:
+      - /var/lib/duckbase/pg:/var/lib/postgresql/data
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - max_connections=30
+      - -c
+      - timezone=UTC
+      - -c
+      - log_min_duration_statement=500
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # медленные запросы попадают в журнал вместе со значениями: журнал docker ограничен 3 файлами по 10 МБ
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+secrets:
+  pg_admin:
+    file: /etc/duckbase/postgres.pass

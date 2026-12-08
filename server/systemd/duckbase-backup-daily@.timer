@@ -1,0 +1,10 @@
+[Unit]
+Description=duckbase: копия дня (каждые 3 часа), проект %i
+
+[Timer]
+# каждые 3 часа: копия дня обновляется, при сбое теряется не больше 3 часов (прошлые дни хранятся по keep_daily)
+OnCalendar=*-*-* 00/3:10:00 Asia/Tashkent
+Persistent=true
+
+[Install]
+WantedBy=timers.target

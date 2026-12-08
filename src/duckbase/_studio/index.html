@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0e0e10" />
+    <meta name="robots" content="noindex" />
+    <title>duckbase — студия</title>
+    <link rel="preload" href="fonts/MartianMono-wdth-wght.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="stylesheet" href="studio.css" />
+  </head>
+  <body>
+    <div class="app" id="app">
+      <nav class="side" id="side" aria-label="Разделы студии">
+        <div class="brand">
+          <span class="brand-name">duckbase</span>
+          <button class="btn icon ghost side-close" id="side-toggle" type="button" aria-label="Открыть меню" aria-expanded="false">
+            <svg class="ico" aria-hidden="true"><use href="icons.svg#menu-2" /></svg>
+          </button>
+        </div>
+        <div class="nav">
+          <a class="nav-item" href="#/data" data-nav="data">
+            <svg class="ico" aria-hidden="true"><use href="icons.svg#table" /></svg><span>Данные</span>
+          </a>
+          <a class="nav-item" href="#/query" data-nav="query">
+            <svg class="ico" aria-hidden="true"><use href="icons.svg#terminal-2" /></svg><span>Запрос</span>
+          </a>
+          <a class="nav-item" href="#/files" data-nav="files">
+            <svg class="ico" aria-hidden="true"><use href="icons.svg#folder" /></svg><span>Файлы</span>
+          </a>
+          <a class="nav-item" href="#/status" data-nav="status">
+            <svg class="ico" aria-hidden="true"><use href="icons.svg#shield-check" /></svg><span>Состояние</span>
+          </a>
+        </div>
+        <div class="tables">
+          <button class="btn" id="table-new" type="button">
+            <svg class="ico sm" aria-hidden="true"><use href="icons.svg#plus" /></svg>Новая таблица
+          </button>
+          <label class="field">
+            <span class="sr">Найти таблицу</span>
+            <svg class="ico sm" aria-hidden="true"><use href="icons.svg#search" /></svg>
+            <input class="input" id="table-filter" type="search" placeholder="Найти таблицу" autocomplete="off" />
+          </label>
+          <ul class="table-list" id="table-list"></ul>
+        </div>
+        <div class="conn" id="conn" aria-live="polite">
+          <span class="conn-dot"></span>
+          <span class="conn-text">подключаюсь…</span>
+        </div>
+      </nav>
+
+      <main class="main" id="main">
+        <header class="topbar">
+          <button class="btn icon ghost" id="menu-open" type="button" aria-label="Открыть меню">
+            <svg class="ico" aria-hidden="true"><use href="icons.svg#menu-2" /></svg>
+          </button>
+          <span class="brand-name">duckbase</span>
+        </header>
+        <div class="ro-bar" id="ro-bar" role="note" hidden>
+          <svg class="ico sm" aria-hidden="true"><use href="icons.svg#lock" /></svg>
+          <span><b>Только чтение.</b> Студия ничего не меняет в базе и не загружает файлы.</span>
+        </div>
+        <div class="view" id="view" tabindex="-1"></div>
+      </main>
+
+      <aside class="sheet" id="sheet" aria-label="Запись" hidden></aside>
+      <button class="scrim" id="scrim" type="button" aria-label="Закрыть панель"></button>
+    </div>
+    <div id="toasts" aria-live="polite"></div>
+    <script src="studio.js" type="module"></script>
+  </body>
+</html>

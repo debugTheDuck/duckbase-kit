@@ -2,7 +2,7 @@
 Description=duckbase: ежедневная проверка doctor, проект %i
 
 [Timer]
-OnCalendar=*-*-* 09:00:00 Asia/Tashkent
+OnCalendar=*-*-* 09:00:00 UTC
 Persistent=true
 
 [Install]

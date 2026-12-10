@@ -7,22 +7,22 @@
 ## Что в наборе
 
 `duckbase kit <папка>` копирует в папку серверные файлы (существующие не перезаписывает — перечисляет конфликты и
-ничего не меняет). Они же лежат в репозитории в `server/` и едут внутри пакета.
+ничего не меняет). Они же лежат в репозитории в `server/` и едут внутри пакета. Таймеры в наборе записаны в UTC;
+`duckbase kit <папка> --timezone <пояс>` подставляет в них ваш пояс (имя IANA, например `Europe/Berlin`). Тот же пояс
+задаётся проекту в `duckbase init --timezone` (ключ `DUCKBASE_TZ`): по нему считаются сутки копий.
 
 | Файл | Зачем |
 |---|---|
 | `compose.yml` | Postgres 17 (`127.0.0.1:5433`, 384 МБ), проект compose `duckbase`; без подстановок переменных |
 | `nginx/duckbase-http.conf` | для контекста `http {}`: карта `$duckbase_csp` (песочница для HTML/SVG/XML) |
 | `nginx/storage.conf.template` | три локации для `server {}` проекта: открытые файлы, подписанные ссылки, закрытая папка |
-| `systemd/duckbase-backup-daily@.{service,timer}` | копия дня каждые 3 часа (00:10, 03:10 … 21:10 по Ташкенту) |
+| `systemd/duckbase-backup-daily@.{service,timer}` | копия дня каждые 3 часа (00:10, 03:10 … 21:10 в поясе таймеров) |
 | `systemd/duckbase-backup-weekly@.{service,timer}` | недельная отправка в Telegram, воскресенье 03:30 |
 | `systemd/duckbase-doctor@.{service,timer}` | `duckbase doctor --alert` каждый день в 09:00: проваленная проверка — тревога в Telegram |
 
 > Набор работает на боевых серверах с Ubuntu. Тесты проверяют шаблон nginx, юниты systemd и `compose.yml` только по
 > тексту, поэтому на новом сервере выполните проверки из раздела «Проверки на новом сервере».
->
-> **Часовой пояс.** Таймеры (`OnCalendar=… Asia/Tashkent`) и дата папки копии дня считаются по `Asia/Tashkent`
-> (UTC+5). На другом поясе поправьте строки `OnCalendar` в трёх таймерах; дата папки копии от этого не зависит.
+
 
 ## Шаг за шагом
 
@@ -33,12 +33,12 @@ Python 3.12+, nginx и systemd — из системы.
 
 ```bash
 python3 -m venv /opt/duckbase/venv
-/opt/duckbase/venv/bin/pip install "duckbase[backup,supabase] @ git+https://github.com/debugTheDuck/duckbase-kit.git@v0.3.0"
+/opt/duckbase/venv/bin/pip install "duckbase[backup,supabase] @ git+https://github.com/debugTheDuck/duckbase-kit.git@v0.3.1"
 ln -s /opt/duckbase/venv/bin/duckbase /usr/local/bin/duckbase
-duckbase kit /opt/duckbase/server
+duckbase kit /opt/duckbase/server --timezone Europe/Berlin
 ```
 
-Ставьте всегда по тегу (`@v0.3.0`), как в [CONNECT.md](CONNECT.md): без тега на сервер приедет то, что сейчас в
+Ставьте всегда по тегу (`@v0.3.1`), как в [CONNECT.md](CONNECT.md): без тега на сервер приедет то, что сейчас в
 основной ветке. Для приложений на FastAPI нужен ещё extra `fastapi`; к
 серверному набору он отношения не имеет.
 
@@ -88,8 +88,12 @@ select datcollate, datctype, datlocprovider from pg_database where datname = cur
 ### 4. Проект
 
 ```bash
-duckbase init demo --user app --public-url https://demo.example.com
+duckbase init demo --user app --public-url https://demo.example.com --timezone Europe/Berlin
 ```
+
+`--timezone` — пояс суток копий (`DUCKBASE_TZ`), тот же, что у таймеров из `duckbase kit --timezone`; без флага — UTC.
+От него зависят дата папки копии и то, какая копия считается воскресной недельной. Неизвестный пояс — ошибка до
+любых изменений. `duckbase doctor` предупреждает, если ключа нет или таймер недельной копии стоит в другом поясе.
 
 С `--icu-locale en-US` база создаётся с порядком текста ICU (из `template0`); без флага — с порядком кластера по умолчанию.
 Неизвестная ICU локаль — ошибка до создания базы, а не предупреждение.
@@ -227,6 +231,7 @@ systemctl enable --now duckbase-backup-daily@demo.timer duckbase-backup-weekly@d
 | `DUCKBASE_SIGNING_KEY` | нет | да | ключ подписи ссылок на закрытые файлы (случайный; `init` создаёт сам) |
 | `DUCKBASE_PUBLIC_URL` | нет | нет | публичный адрес сайта, из него строятся ссылки на открытые файлы |
 | `DUCKBASE_POOL_MAX` | нет | нет | максимум соединений пула приложения (по умолчанию 4) |
+| `DUCKBASE_TZ` | нет | нет | часовой пояс суток копий (имя IANA, например `Europe/Berlin`; без ключа — `UTC`): дата папки копии и воскресная недельная копия; должен совпадать с поясом таймеров (`duckbase kit --timezone`) |
 
 ## Две роли Postgres
 
@@ -461,6 +466,12 @@ duckbase studio demo --config ./demo.env
    `systemctl reload nginx`.
 5. Проверка: `duckbase doctor <project> --user <unix-user>` — ни одной `ОШИБКА`.
 6. Приложение — поднимите тег в `requirements.txt` и выкатите как обычно.
+
+**Что изменилось в версии 0.3.1: часовой пояс — настройка.** До 0.3.1 сутки копий и таймеры считались по
+`Asia/Tashkent`. Теперь пояс копий задаёт ключ `DUCKBASE_TZ` (без него — UTC), а таймеры в наборе записаны в UTC.
+Если сервер ставился с версии до 0.3.1, после обновления venv впишите в файл каждого проекта `DUCKBASE_TZ` с поясом
+установленных таймеров (у них это `Asia/Tashkent`). `duckbase doctor` покажет строку «пояс копий»: ПРЕДУПРЕЖДЕНИЕ,
+пока ключа нет или пояса таймера и копий разные.
 
 Обновление пакета не меняет таблицу `duckbase_migrations` и данные: схема базы меняется только вашими миграциями. Если
 новая версия добавила ключ файла проекта, вписывайте его **после** обновления venv: старая команда `duckbase`

@@ -302,12 +302,20 @@ async def test_weekly_replace_same_date(cfg):
     assert json.loads((weekly / "2026-11-29/manifest.json").read_text())["counts"]["users"] == 4
 
 
-async def test_today_defaults_to_tashkent_date(cfg, monkeypatch):
+async def test_day_of_the_copy_follows_the_configured_timezone(cfg, monkeypatch):
     monkeypatch.setattr(backup, "_now", lambda: datetime(2026, 11, 28, 21, 30, tzinfo=UTC))  # 02:30 29.11 в Ташкенте
-    snap = await daily(cfg)
+    snap = await daily(dataclasses.replace(cfg, timezone="Asia/Tashkent"))
     assert snap.name == "2026-11-29"
-    assert (cfg.backup_dir / "weekly/2026-11-29").is_dir()
+    assert (cfg.backup_dir / "weekly/2026-11-29").is_dir()  # воскресенье по Ташкенту
     assert json.loads((snap / "manifest.json").read_text())["created_at"].startswith("2026-11-28T21:30")
+
+
+async def test_day_of_the_copy_is_utc_by_default(cfg, monkeypatch):
+    monkeypatch.setattr(backup, "_now", lambda: datetime(2026, 11, 28, 21, 30, tzinfo=UTC))
+    assert cfg.timezone == "UTC"
+    snap = await daily(cfg)
+    assert snap.name == "2026-11-28"
+    assert not (cfg.backup_dir / "weekly").exists() or not any((cfg.backup_dir / "weekly").iterdir())
 
 
 def _make_copies(root: Path, sub: str, names: list[str]) -> None:

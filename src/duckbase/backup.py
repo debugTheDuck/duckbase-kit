@@ -19,13 +19,12 @@ import stat
 import tempfile
 from contextlib import suppress
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import asyncpg
 
-from duckbase.config import REQUIRED_KEYS, read_env
+from duckbase.config import DEFAULT_TZ, REQUIRED_KEYS, read_env, zone
 from duckbase.errors import BackupError
 from duckbase.pgtools import pg_env, run_pg, tools_env
 
@@ -65,6 +64,8 @@ class BackupConfig:
     keep_daily: int = 7
     keep_weekly: int = 4
     part_size: int = 45 * 1024 * 1024
+    # пояс суток копий (DUCKBASE_TZ): дата папки копии и воскресная недельная копия
+    timezone: str = DEFAULT_TZ
 
 
 # ---------- конфигурация ----------
@@ -84,6 +85,11 @@ def load_config(path: Path) -> BackupConfig:
     except ValueError:
         raise BackupError("Конфиг: DUCKBASE_PG_EXEC не разобрать (незакрытая кавычка)") from None
     chats = [c.strip() for c in values.get("DUCKBASE_ALERT_CHATS", "").split(",") if c.strip()]
+    tz = values.get("DUCKBASE_TZ") or DEFAULT_TZ
+    try:
+        zone(tz)
+    except BackupError as e:
+        raise BackupError(f"Конфиг: DUCKBASE_TZ — {e}") from None
     return BackupConfig(
         project=values["DUCKBASE_PROJECT"],
         dsn=values["DUCKBASE_DSN"],
@@ -95,6 +101,7 @@ def load_config(path: Path) -> BackupConfig:
         telegram_token=values.get("DUCKBASE_TG_TOKEN") or None,
         telegram_chat_id=values.get("DUCKBASE_TG_CHAT") or None,
         alert_chat_ids=chats,
+        timezone=tz,
     )
 
 
@@ -122,13 +129,9 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def _today() -> date:
-    """Сегодняшняя дата по Ташкенту (UTC+5, без перехода на летнее время), а не по часам машины."""
-    try:
-        tz = ZoneInfo("Asia/Tashkent")
-    except ZoneInfoNotFoundError:
-        tz = timezone(timedelta(hours=5))
-    return _now().astimezone(tz).date()
+def _today(tz: str = DEFAULT_TZ) -> date:
+    """Сегодняшняя дата в поясе проекта (`DUCKBASE_TZ`), а не по часам машины."""
+    return _now().astimezone(zone(tz)).date()
 
 
 # ---------- запуск инструментов Postgres (сама сантехника — в duckbase.pgtools) ----------
@@ -391,7 +394,7 @@ async def daily(cfg: BackupConfig, *, today: date | None = None) -> Path:
     """Делает ежедневную копию (и недельную по воскресеньям), затем ротацию. Возвращает папку копии."""
     _check_config(cfg)
     if today is None:
-        today = _today()
+        today = _today(cfg.timezone)
     daily_dir, weekly_dir = _prepare_dirs(cfg)
     lock_fd = _acquire_lock(cfg.backup_dir)  # до первого await: второй запуск отказывает сразу
     try:

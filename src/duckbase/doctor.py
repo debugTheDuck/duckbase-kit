@@ -32,6 +32,7 @@ MAX_DAILY_AGE = 7 * 3600
 # код выхода doctor --alert: проверки провалены, тревога отправлена
 ALERTED = 3
 MIN_FREE = 2 * 1024**3
+SYSTEMD_DIR = Path("/etc/systemd/system")
 _OPTIONAL = (
     ("DUCKBASE_PUBLIC_URL", "ссылки на открытые файлы нельзя построить"),
     ("DUCKBASE_TG_TOKEN", "бэкап и тревоги не смогут писать в Telegram"),
@@ -82,6 +83,38 @@ async def check_timezone(dsn: str) -> Check:
     if tz != "UTC":
         return Check(FAIL, f"часовой пояс базы {tz}, нужен UTC (ALTER DATABASE … SET timezone = 'UTC')")
     return Check(OK, "часовой пояс базы UTC")
+
+
+def _timer_zone(timer: Path) -> str | None:
+    """Пояс из строки `OnCalendar` таймера; `""` — пояс не указан (время сервера); None — строки нет."""
+    for line in timer.read_text(encoding="utf-8").splitlines():
+        if line.startswith("OnCalendar="):
+            last = line.split()[-1]
+            return "" if ":" in last else last
+    return None
+
+
+def check_backup_timezone(values: Mapping[str, str], tz: str, systemd_dir: Path) -> Check:
+    """Пояс суток копий (`DUCKBASE_TZ`) и пояс установленного таймера недельной копии.
+
+    Разные пояса — недельная копия проекта может прийтись не на воскресенье: таймер запускает её в воскресенье по
+    своему поясу, а копия считает день по `DUCKBASE_TZ`.
+    """
+    timer = systemd_dir / "duckbase-backup-weekly@.timer"
+    if not values.get("DUCKBASE_TZ"):
+        return Check(WARN, f"DUCKBASE_TZ не задан: сутки копий считаются по {tz}; задайте пояс, как у таймеров")
+    if not timer.is_file():
+        return Check(OK, f"пояс копий {tz} (таймер недельной копии не установлен)")
+    timer_tz = _timer_zone(timer)
+    if timer_tz == "":
+        return Check(WARN, f"таймер недельной копии идёт по местному времени сервера, копии — по {tz}; укажите пояс")
+    if timer_tz is not None and timer_tz != tz:
+        return Check(
+            WARN,
+            f"таймер недельной копии в поясе {timer_tz}, а копии — в {tz} (DUCKBASE_TZ): недельная копия может "
+            "прийтись не на воскресенье; сделайте пояса одинаковыми",
+        )
+    return Check(OK, f"пояс копий {tz}, как у таймеров")
 
 
 _PROVIDERS = {"c": "libc", "i": "icu", "b": "builtin", "d": "по умолчанию"}
@@ -309,6 +342,7 @@ async def run_doctor(
     user: str | None = None,
     say: Callable[[str], None] = print,
     alert: bool = False,
+    systemd_dir: Path = SYSTEMD_DIR,
 ) -> int:
     """Все проверки по порядку; код 1, если хоть одна `ОШИБКА`.
 
@@ -329,6 +363,7 @@ async def run_doctor(
         ("права файла", lambda: check_env_mode(config_path)),
         ("база", lambda: check_database(cfg.dsn)),
         ("часовой пояс", lambda: check_timezone(cfg.dsn)),
+        ("пояс копий", lambda: check_backup_timezone(values, cfg.timezone, systemd_dir)),
         ("порядок текста", lambda: check_text_order(cfg.dsn)),
         ("папки файлов", lambda: check_storage_dirs(cfg.storage_dir, user)),
         ("бакеты", lambda: check_buckets(cfg.storage_dir)),

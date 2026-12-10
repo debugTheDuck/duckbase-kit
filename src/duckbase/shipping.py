@@ -498,7 +498,7 @@ async def weekly(cfg: BackupConfig, *, today: date | None = None) -> None:
     `.weekly.lock` держится весь запуск, `.lock` — от начала до готового tar: копия, которую проверил `verify`,
     и есть та, что попадёт в архив (параллельный `daily` отказывает). Шифрование и отправка работают с outbox.
     """
-    day = today or _today()
+    day = today or _today(cfg.timezone)
     weekly_lock, main_lock = _Lock(), _Lock()
     try:
         async with _step(cfg, "настройка"):

@@ -6,7 +6,7 @@
       "name": "duckbase",
       "source": "./",
       "description": "Skill for duckbase, a self-hosted Supabase alternative for Python projects.",
-      "version": "0.3.0"
+      "version": "0.3.1"
     }
   ]
 }

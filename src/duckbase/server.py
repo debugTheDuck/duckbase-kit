@@ -16,6 +16,7 @@ from urllib.parse import quote, urlsplit
 import asyncpg
 
 from duckbase import config
+from duckbase.errors import BackupError
 
 PROJECT_RE = re.compile(r"[a-z][a-z0-9_]{1,30}")  # имя становится именем роли и базы
 APP_PORT = 5433
@@ -234,6 +235,7 @@ async def init_project(
     backup_dir: Path = Path("/var/backups/duckbase"),
     public_url: str | None = None,
     icu_locale: str | None = None,
+    timezone: str = config.DEFAULT_TZ,
     say: Callable[[str], None] = print,
 ) -> Path:
     """Создаёт проект: роль и базу в Postgres, папки файлов и копий, файл `<etc_dir>/<проект>.env`. Возвращает путь к файлу.
@@ -243,6 +245,7 @@ async def init_project(
     Не от root смена владельца пропускается (по строке на каждую). Пароль и ключ нигде не печатаются.
     """
     check_project_name(project)
+    _check_zone(timezone)
     if icu_locale is not None:
         _check_icu_locale(icu_locale)
     if public_url is not None:
@@ -287,6 +290,7 @@ async def init_project(
                 "DUCKBASE_PG_EXEC": PG_EXEC,
                 "DUCKBASE_PG_TOOLS_DSN": PG_TOOLS_DSN,
                 "DUCKBASE_SIGNING_KEY": signing_key,
+                "DUCKBASE_TZ": timezone,
             }
             if public_url:
                 values["DUCKBASE_PUBLIC_URL"] = public_url
@@ -345,8 +349,23 @@ def kit_files() -> list[Path]:
     return sorted(p.relative_to(src) for p in src.rglob("*") if p.is_file() and not p.name.startswith("."))
 
 
-def copy_kit(dest: Path) -> list[Path]:
-    """Копирует набор в `dest`. Любой существующий файл с тем же именем — отказ до копирования, ничего не изменено."""
+def _check_zone(name: str) -> None:
+    try:
+        config.zone(name)
+    except BackupError as e:
+        raise InitError(str(e)) from None
+
+
+_ON_CALENDAR = re.compile(r"^(OnCalendar=.*\S)\s+UTC[ \t]*$", re.M)
+
+
+def copy_kit(dest: Path, *, timezone: str = config.DEFAULT_TZ) -> list[Path]:
+    """Копирует набор в `dest`. Любой существующий файл с тем же именем — отказ до копирования, ничего не изменено.
+
+    Таймеры в наборе записаны в UTC; `timezone` подставляется в их строки `OnCalendar` (тот же пояс, что
+    `DUCKBASE_TZ` в файле проекта: иначе недельная копия придётся не на воскресенье проекта).
+    """
+    _check_zone(timezone)
     dest = Path(dest)
     files = kit_files()
     if not files:
@@ -359,7 +378,11 @@ def copy_kit(dest: Path) -> list[Path]:
     for rel in files:
         target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src / rel, target)
+        if rel.suffix == ".timer":
+            text = (src / rel).read_text(encoding="utf-8")
+            target.write_text(_ON_CALENDAR.sub(lambda m: f"{m.group(1)} {timezone}", text), encoding="utf-8")
+        else:
+            shutil.copyfile(src / rel, target)
         target.chmod(0o644)
         copied.append(target)
     return copied

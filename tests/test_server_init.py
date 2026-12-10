@@ -292,3 +292,22 @@ async def test_icu_locale_unknown_to_icu_is_an_error_not_a_warning(pg_server, pr
         assert not await conn.fetchval("select 1 from pg_database where datname = $1", project)
     finally:
         await conn.close()
+
+
+async def test_init_project_writes_the_timezone(pg_server, project, cleanup, tmp_path):
+    cleanup.append(project)
+    env = await server.init_project(project, USER, admin_dsn=pg_server, timezone="Asia/Tashkent", **dirs(tmp_path))
+    assert read_env(env)["DUCKBASE_TZ"] == "Asia/Tashkent"
+    assert load_config(env).timezone == "Asia/Tashkent"
+
+
+async def test_init_project_writes_utc_by_default(pg_server, project, cleanup, tmp_path):
+    cleanup.append(project)
+    env = await server.init_project(project, USER, admin_dsn=pg_server, **dirs(tmp_path))
+    assert read_env(env)["DUCKBASE_TZ"] == "UTC"
+
+
+async def test_init_project_refuses_an_unknown_zone_before_any_change(pg_server, project, tmp_path):
+    with pytest.raises(server.InitError, match="Mars/Base"):
+        await server.init_project(project, USER, admin_dsn=pg_server, timezone="Mars/Base", **dirs(tmp_path))
+    assert not (tmp_path / "etc").exists() and not (tmp_path / "data").exists()

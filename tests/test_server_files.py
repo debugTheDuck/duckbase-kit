@@ -182,10 +182,10 @@ def test_nginx_template_never_points_an_external_location_into_private():
 # ---------- systemd ----------
 
 
-def test_timers_use_tashkent_time():
+def test_timer_templates_use_utc_until_kit_sets_a_zone():
     # копия дня обновляется каждые 3 часа (последняя за день остаётся): при сбое теряется не больше 3 часов
-    assert "OnCalendar=*-*-* 00/3:10:00 Asia/Tashkent" in read("systemd/duckbase-backup-daily@.timer")
-    assert "OnCalendar=Sun *-*-* 03:30:00 Asia/Tashkent" in read("systemd/duckbase-backup-weekly@.timer")
+    assert "OnCalendar=*-*-* 00/3:10:00 UTC" in read("systemd/duckbase-backup-daily@.timer")
+    assert "OnCalendar=Sun *-*-* 03:30:00 UTC" in read("systemd/duckbase-backup-weekly@.timer")
     for name in ("daily", "weekly"):
         t = read(f"systemd/duckbase-backup-{name}@.timer")
         assert "Persistent=true" in t and "WantedBy=timers.target" in t
@@ -291,7 +291,7 @@ def test_version_is_the_same_everywhere_and_install_lines_pin_its_tag():
 
 def test_doctor_runs_daily_with_alert():
     t = read("systemd/duckbase-doctor@.timer")
-    assert "OnCalendar=*-*-* 09:00:00 Asia/Tashkent" in t
+    assert "OnCalendar=*-*-* 09:00:00 UTC" in t
     assert "Persistent=true" in t and "WantedBy=timers.target" in t
     s = read("systemd/duckbase-doctor@.service")
     assert "ExecStart=/opt/duckbase/venv/bin/duckbase doctor %i --alert" in s
@@ -299,3 +299,33 @@ def test_doctor_runs_daily_with_alert():
         assert line in s
     # doctor с проваленной проверкой выходит с кодом 1 — это не сбой юнита, тревогу он уже отправил
     assert "SuccessExitStatus=3" in s and "SuccessExitStatus=1" not in s
+
+
+TIMERS = ("duckbase-backup-daily@.timer", "duckbase-backup-weekly@.timer", "duckbase-doctor@.timer")
+
+
+def _zones(dest):
+    zones = set()
+    for name in TIMERS:
+        for line in (dest / "systemd" / name).read_text(encoding="utf-8").splitlines():
+            if line.startswith("OnCalendar="):
+                zones.add(line.split()[-1])
+    return zones
+
+
+def test_copy_kit_writes_the_timezone_into_every_timer(tmp_path):
+    server.copy_kit(tmp_path / "kit", timezone="Europe/Berlin")
+    assert _zones(tmp_path / "kit") == {"Europe/Berlin"}
+    weekly = (tmp_path / "kit/systemd/duckbase-backup-weekly@.timer").read_text(encoding="utf-8")
+    assert "OnCalendar=Sun *-*-* 03:30:00 Europe/Berlin" in weekly
+
+
+def test_copy_kit_timers_are_utc_by_default(tmp_path):
+    server.copy_kit(tmp_path / "kit")
+    assert _zones(tmp_path / "kit") == {"UTC"}
+
+
+def test_copy_kit_refuses_an_unknown_zone_before_copying(tmp_path):
+    with pytest.raises(server.InitError, match="Mars/Base"):
+        server.copy_kit(tmp_path / "kit", timezone="Mars/Base")
+    assert not (tmp_path / "kit").exists()

@@ -1167,3 +1167,14 @@ def test_kit_copies_then_refuses_to_overwrite(tmp_path, capsys):
     assert run("kit", str(dest)) == 1
     assert (dest / "compose.yml").read_text() == "моё"
     assert "compose.yml" in capsys.readouterr().err
+
+
+def test_kit_timezone_flag(tmp_path):
+    dest = tmp_path / "kit"
+    assert run("kit", str(dest), "--timezone", "Asia/Tashkent") == 0
+    assert "Asia/Tashkent" in (dest / "systemd/duckbase-doctor@.timer").read_text(encoding="utf-8")
+
+
+def test_kit_unknown_timezone_is_exit_1(tmp_path, capsys):
+    assert run("kit", str(tmp_path / "kit"), "--timezone", "Mars/Base") == 1
+    assert "Mars/Base" in capsys.readouterr().err

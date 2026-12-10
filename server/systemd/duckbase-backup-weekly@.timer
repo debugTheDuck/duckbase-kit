@@ -2,7 +2,7 @@
 Description=duckbase: недельная копия в Telegram, проект %i
 
 [Timer]
-OnCalendar=Sun *-*-* 03:30:00 Asia/Tashkent
+OnCalendar=Sun *-*-* 03:30:00 UTC
 Persistent=true
 
 [Install]

@@ -48,6 +48,7 @@ def test_load_config_accepts_every_key_of_the_registry(tmp_path):
     values = {**REQUIRED, **{k.name: "x" for k in config.KEYS if not k.required}}
     values["DUCKBASE_POOL_MAX"] = "4"
     values["DUCKBASE_PG_EXEC"] = ""
+    values["DUCKBASE_TZ"] = "Asia/Tashkent"
     p = tmp_path / "demo.env"
     p.write_text(config.render_env(values), encoding="utf-8")
     assert load_config(p).project == "demo"

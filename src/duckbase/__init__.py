@@ -6,7 +6,7 @@ from duckbase.errors import APIError, BackupError, StorageError
 from duckbase.migrate import Migration, MigrationError, baseline, discover, migrate
 from duckbase.storage import Bucket, BucketInfo, Storage
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 __all__ = [
     "APIError",

@@ -10,7 +10,9 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import UTC, tzinfo
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from duckbase.errors import BackupError
 
@@ -48,7 +50,30 @@ KEYS: tuple[Key, ...] = (
     Key("DUCKBASE_SIGNING_KEY", False, True, "ключ подписи ссылок на закрытые файлы (случайный; `init` создаёт сам)"),
     Key("DUCKBASE_PUBLIC_URL", False, False, "публичный адрес сайта, из него строятся ссылки на открытые файлы"),
     Key("DUCKBASE_POOL_MAX", False, False, "максимум соединений пула приложения (по умолчанию 4)"),
+    Key(
+        "DUCKBASE_TZ",
+        False,
+        False,
+        "часовой пояс суток копий (имя IANA, например `Europe/Berlin`; без ключа — `UTC`): дата папки копии и "
+        "воскресная недельная копия; должен совпадать с поясом таймеров (`duckbase kit --timezone`)",
+    ),
 )
+
+DEFAULT_TZ = "UTC"
+
+
+def zone(name: str) -> tzinfo:
+    """Часовой пояс по имени IANA (`Asia/Tashkent`, `UTC`). Неизвестное имя — `BackupError` с этим именем."""
+    if name == "UTC":
+        return UTC
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise BackupError(
+            f"Неизвестный часовой пояс {name!r}: нужно имя IANA, например Europe/Berlin или Asia/Tashkent "
+            "(список — `timedatectl list-timezones`; если базы поясов в системе нет — `pip install tzdata`)"
+        ) from None
+
 
 BY_NAME: dict[str, Key] = {k.name: k for k in KEYS}
 _KEY_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")

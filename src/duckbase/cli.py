@@ -19,7 +19,7 @@ from urllib.parse import unquote, urlsplit
 
 import asyncpg
 
-from duckbase import cli_backup, cli_supabase, doctor, server, studio
+from duckbase import cli_backup, cli_supabase, config, doctor, server, studio
 from duckbase.cli_common import (
     DEFAULT_ETC,
     Parser,
@@ -56,6 +56,7 @@ def run_init(args: argparse.Namespace) -> int:
             backup_dir=args.backup_dir,
             public_url=args.public_url,
             icu_locale=args.icu_locale,
+            timezone=args.timezone,
         )
     )
     say(f"Проект {args.project} создан. Файл настроек: {env}")
@@ -101,7 +102,7 @@ def run_migrate(args: argparse.Namespace) -> int:
 
 
 def run_kit(args: argparse.Namespace) -> int:
-    copied = server.copy_kit(args.dir)
+    copied = server.copy_kit(args.dir, timezone=args.timezone)
     say(f"Набор скопирован в {args.dir}:")
     for p in copied:
         say(f"  {p.relative_to(args.dir)}")
@@ -240,6 +241,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--icu-locale",
         help="порядок текста ICU, как у исходной базы (Supabase: en-US); без флага — по умолчанию кластера",
     )
+    c.add_argument(
+        "--timezone",
+        default=config.DEFAULT_TZ,
+        help="часовой пояс суток копий (DUCKBASE_TZ), имя IANA; тот же, что у таймеров (`kit --timezone`). По умолчанию UTC",
+    )
     c.add_argument("--etc-dir", type=Path, default=DEFAULT_ETC, help="папка настроек (там же postgres.pass)")
     c.add_argument("--data-dir", type=Path, default=Path("/var/lib/duckbase"))
     c.add_argument("--backup-dir", type=Path, default=Path("/var/backups/duckbase"))
@@ -301,6 +307,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     c = sub.add_parser("kit", help="скопировать серверный набор (compose, nginx, systemd) в папку")
     c.add_argument("dir", type=Path)
+    c.add_argument(
+        "--timezone",
+        default=config.DEFAULT_TZ,
+        help="часовой пояс таймеров, имя IANA (как DUCKBASE_TZ в файле проекта). По умолчанию UTC",
+    )
     c.set_defaults(func=run_kit)
     return p
 

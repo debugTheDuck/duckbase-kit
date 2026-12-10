@@ -4,7 +4,7 @@
 > server: Postgres 17 in Docker next to the app, a supabase-py–compatible client on asyncpg, files on disk with signed
 > URLs, SQL migrations, encrypted (age) backups shipped to Telegram with restore verification, an on-demand web studio
 > over an SSH tunnel, and a Supabase → duckbase migration with parity checks and rollback. Docs are in Russian.
-> Install: `pip install "duckbase[fastapi,backup] @ git+https://github.com/debugTheDuck/duckbase-kit.git@v0.3.0"`.
+> Install: `pip install "duckbase[fastapi,backup] @ git+https://github.com/debugTheDuck/duckbase-kit.git@v0.3.1"`.
 > A [Claude Code skill](#скилл-для-claude-code) is included. MIT license.
 
 Лёгкая самостоятельная замена Supabase для небольших проектов на своём сервере: база Postgres, файлы на диске,
@@ -48,7 +48,7 @@ SQLAlchemy клиент не нужен: они берут серверный н
 Пакет ставится из этого репозитория по тегу версии:
 
 ```text
-duckbase[fastapi,backup] @ git+https://github.com/debugTheDuck/duckbase-kit.git@v0.3.0
+duckbase[fastapi,backup] @ git+https://github.com/debugTheDuck/duckbase-kit.git@v0.3.1
 ```
 
 Ядро зависит только от `asyncpg`; остальное — extras: `fastapi` (роут закрытых файлов), `backup` (шифрование и
@@ -86,13 +86,13 @@ asyncio.run(main())
 Серверный набор копируется командой и ставится по [docs/SERVER.md](docs/SERVER.md):
 
 ```bash
-duckbase kit /opt/duckbase/server
+duckbase kit /opt/duckbase/server --timezone Europe/Berlin
 ```
 
 Команда копирует в папку `compose.yml`, шаблон nginx и таймеры systemd (если хоть один файл уже есть, ничего не копирует).
 
 ```bash
-duckbase init <project> --user <unix-user> --public-url https://<site>
+duckbase init <project> --user <unix-user> --public-url https://<site> --timezone Europe/Berlin
 ```
 
 Команда от root создаёт роль и базу Postgres, папки файлов и копий и файл настроек `/etc/duckbase/<project>.env`.
@@ -147,7 +147,6 @@ node --test tests/js/core.test.mjs
   запись запрещает сам Postgres, команды с побочным действием, которые `READ ONLY` пропускает (`LOCK`, `NOTIFY`,
   `pg_terminate_backend` и подобные), студия отклоняет по тексту запроса. Отдельной роли только с `SELECT` пока нет.
 - Удаление таблиц и файлов, создание бакетов и смена типа колонки из студии не сделаны.
-- Часовой пояс таймеров и копий — `Asia/Tashkent`, см. [docs/SERVER.md](docs/SERVER.md).
 
 ## Скилл для Claude Code
 

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "duckbase"
-version = "0.3.0"
+version = "0.3.1"
 description = "Лёгкая замена Supabase: asyncpg-клиент с интерфейсом supabase-py, файлы на диске, миграции, бэкапы"
 readme = "README.md"
 requires-python = ">=3.12"

@@ -15,7 +15,7 @@ duckbase состоит из двух слоёв, и проект берёт н�
 В `requirements.txt` проекта — строка с тегом версии (пакет ставится только по тегу, не по ветке):
 
 ```text
-duckbase[fastapi,backup] @ git+https://github.com/debugTheDuck/duckbase-kit.git@v0.3.0
+duckbase[fastapi,backup] @ git+https://github.com/debugTheDuck/duckbase-kit.git@v0.3.1
 ```
 
 Репозиторий открытый, ключ доступа не нужен. Extras выбираются под проект: `fastapi` — для роута закрытых
